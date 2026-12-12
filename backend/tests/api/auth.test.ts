@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import request from "supertest";
 import app from "../../src/app.js";
 import { prisma } from "../../src/db/prisma.js";
+import { makeUser } from "../helpers/factories.js";
 
 const validRegistration = {
   name: "Asha Rao",
@@ -145,6 +146,62 @@ describe("POST /api/auth/register", () => {
         password: "",
       });
     expect(emptyStrings.status).toBe(400);
+  });
+});
+
+
+
+
+
+
+
+/// *************************************             Testing for login        *******************************************      ///////
+describe("POST /api/auth/login", () => {
+  beforeAll(async () => {
+    await prisma.$connect();
+  });
+
+  beforeEach(async () => {
+    await prisma.booking.deleteMany();
+    await prisma.event.deleteMany();
+    await prisma.user.deleteMany();
+  });
+
+  afterAll(async () => {
+    await prisma.$disconnect();
+  });
+
+  it("returns the user and a valid access token for correct credentials", async () => {
+    const passwordHash = await bcrypt.hash(validRegistration.password, 12);
+    const savedUser = makeUser({
+      email: validRegistration.email,
+      password: passwordHash,
+    });
+    await prisma.user.create({ data: savedUser });
+
+    const response = await request(app)
+      .post("/api/auth/login")
+      .send({
+        email: validRegistration.email,
+        password: validRegistration.password,
+      });
+
+    expect(response.status).toBe(200);
+    expect(response.body.user).toMatchObject({
+      id: savedUser.id,
+      email: validRegistration.email,
+      role: "USER",
+    });
+    expect(response.body.user).not.toHaveProperty("password");
+    expect(response.body.accessToken).toEqual(expect.any(String));
+
+    const tokenPayload = jwt.verify(
+      response.body.accessToken,
+      process.env.JWT_SECRET!,
+    ) as jwt.JwtPayload;
+    expect(tokenPayload.sub).toBe(savedUser.id);
+    expect(tokenPayload.email).toBe(validRegistration.email);
+    expect(tokenPayload.role).toBe("USER");
   });
 });
  

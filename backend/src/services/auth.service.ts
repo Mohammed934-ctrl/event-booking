@@ -3,7 +3,12 @@ import jwt from "jsonwebtoken";
 import type { PrismaClient } from "../generated/prisma/client.js";
 import type { RegisteredUser } from "../controllers/auth.controller.js";
 import { AppError } from "../errors/AppError.js";
-import type { RegisterInput } from "../validators/auth.schemas.js";
+import type { LoginInput, RegisterInput } from "../validators/auth.schemas.js";
+
+type AuthResponse = {
+  user: RegisteredUser;
+  accessToken: string;
+};
 
 function isUniqueConstraintError(error: unknown): boolean {
   return (
@@ -17,14 +22,8 @@ function isUniqueConstraintError(error: unknown): boolean {
 export class AuthService {
   constructor(private readonly database: PrismaClient) {}
 
-  async register(input: RegisterInput): Promise<{
-    user: RegisteredUser;
-    accessToken: string;
-  }> {
-    const jwtSecret = process.env.JWT_SECRET;
-    if (!jwtSecret) {
-      throw new Error("JWT_SECRET is not set");
-    }
+  async register(input: RegisterInput): Promise<AuthResponse> {
+    const jwtSecret = this.getJwtSecret();
 
     const existingUser = await this.database.user.findUnique({
       where: { email: input.email },
@@ -59,11 +58,47 @@ export class AuthService {
         email: user.email,
         role: user.role,
       },
-      accessToken: jwt.sign(
-        { email: user.email, role: user.role },
-        jwtSecret,
-        { subject: user.id, expiresIn: "1h" },
-      ),
+      accessToken: this.createAccessToken(user, jwtSecret),
     };
+  }
+
+  async login(input: LoginInput): Promise<AuthResponse> {
+    const jwtSecret = this.getJwtSecret();
+    const user = await this.database.user.findUnique({
+      where: { email: input.email },
+    });
+
+    if (!user || !(await bcrypt.compare(input.password, user.password))) {
+      throw new AppError("Invalid email or password", 401);
+    }
+
+    return {
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      },
+      accessToken: this.createAccessToken(user, jwtSecret),
+    };
+  }
+
+  private getJwtSecret(): string {
+    const secret = process.env.JWT_SECRET;
+    if (!secret) {
+      throw new Error("JWT_SECRET is not set");
+    }
+    return secret;
+  }
+
+  private createAccessToken(
+    user: { id: string; email: string; role: "USER" | "ADMIN" },
+    secret: string,
+  ): string {
+    return jwt.sign(
+      { email: user.email, role: user.role },
+      secret,
+      { subject: user.id, expiresIn: "1h" },
+    );
   }
 }

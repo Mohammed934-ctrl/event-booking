@@ -11,7 +11,13 @@ const eventFields = {
   seatsAvailable: z.number().int().nonnegative(),
 };
 
-export const createEventSchema = z.object(eventFields);
+export const createEventSchema = z.object(eventFields).refine(
+  (event) => event.startsAt > new Date(),
+  {
+    path: ["startsAt"],
+    message: "Event start date must be in the future",
+  },
+);
 
 export const updateEventSchema = z
   .object(eventFields)

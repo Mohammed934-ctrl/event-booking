@@ -6,7 +6,11 @@ import helmet from "helmet";
 import type { Request, Response } from "express";
 import { prisma } from "./db/prisma.js";
 import { createAuthRouter } from "./routes/auth.routes.js";
+import { createEventRouter } from "./routes/event.routes.js";
+import { createBookingRouter } from "./routes/booking.routes.js";
 import { AuthService } from "./services/auth.service.js";
+import { EventService } from "./services/event.service.js";
+import { BookingService } from "./services/booking.service.js";
 import { errorHandler } from "./middlewares/errorHandler.js";
 
 const app = express();
@@ -23,6 +27,12 @@ app.use(cookieParser());
 
 const authService = new AuthService(prisma);
 app.use("/api/auth", createAuthRouter(authService));
+
+const eventService = new EventService(prisma);
+app.use("/api/events", createEventRouter(eventService));
+
+const bookingService = new BookingService(prisma);
+app.use("/api", createBookingRouter(bookingService));
 
 app.get("/health", (_request: Request, response: Response) => {
   response.json({ status: "ok" });
