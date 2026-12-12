@@ -6,3 +6,63 @@ generator client {
 datasource db {
   provider = "postgresql"
 }
+
+enum UserRole {
+  USER
+  ADMIN
+}
+
+enum EventCategory {
+  CONCERT
+  CONFERENCE
+  SPORTS
+  THEATRE
+  OTHER
+}
+
+enum BookingStatus {
+  CONFIRMED
+  CANCELLED
+}
+
+model User {
+  id        String    @id @default(uuid())
+  name      String
+  email     String    @unique
+  password  String
+  role      UserRole  @default(USER)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  bookings  Booking[]
+}
+
+model Event {
+  id             String         @id @default(uuid())
+  eventCode      String         @unique
+  name           String
+  venue          String
+  category       EventCategory
+  startsAt       DateTime
+  ticketPrice    Int
+  seatsAvailable Int
+  createdAt      DateTime       @default(now())
+  updatedAt      DateTime       @updatedAt
+  bookings       Booking[]
+}
+
+model Booking {
+  id         String        @id @default(uuid())
+  userId     String
+  eventId    String
+  tickets    Int
+  totalPrice Int
+  bookedAt   DateTime      @default(now())
+  status     BookingStatus @default(CONFIRMED)
+  user       User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  event      Event         @relation(fields: [eventId], references: [id], onDelete: Restrict)
+  @@index([userId, bookedAt])
+  @@index([eventId, status])
+}
+
+
+

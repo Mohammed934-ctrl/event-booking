@@ -2,7 +2,10 @@ const dotenv = require("dotenv");
 
 
 // This guard makes Jest stop instead of accidentally connecting to Neon.
-dotenv.config({ path: ".env.test", override: true });
+dotenv.config({ path: ".env.test", override: true, quiet: true });
+
+// Use a deterministic secret only for local automated tests when one isn't supplied.
+process.env.JWT_SECRET ??= "event-booking-test-secret";
 
 for (const key of ["DATABASE_URL", "DIRECT_URL"]) {
   const value = process.env[key];
